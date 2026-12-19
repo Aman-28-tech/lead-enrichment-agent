@@ -38,6 +38,7 @@ def write_output(path: Path, results: list[Result]) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
+        os.chmod(temporary, 0o644)
         temporary.replace(path)
     finally:
         if temporary is not None:

@@ -48,6 +48,16 @@ class DraftClaim(Contract):
     citation: Citation
 
 
+class ProseCitation(Contract):
+    source_id: Annotated[str, Field(pattern=r"^S[1-9][0-9]*$", max_length=8)]
+    quote: Quote | None
+
+
+class ProseClaim(Contract):
+    text: Short
+    citation: ProseCitation
+
+
 class DraftLeader(Contract):
     name: Annotated[str, Field(min_length=2, max_length=100)]
     title: Short
@@ -56,8 +66,8 @@ class DraftLeader(Contract):
 
 
 class Draft(Contract):
-    overview: Annotated[list[DraftClaim], Field(max_length=2)]
-    target_audience: DraftClaim | None
+    overview: Annotated[list[ProseClaim], Field(max_length=2)]
+    target_audience: ProseClaim | None
     contact_emails: Annotated[list[DraftClaim], Field(max_length=10)]
     leadership: Annotated[list[DraftLeader], Field(max_length=8)]
 

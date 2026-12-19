@@ -119,27 +119,38 @@ async def _enrich(
     data = ground(draft, context, records, domain)
     if data.rejected:
         warnings.append(f"unsupported_model_claims_dropped:{data.rejected}")
-    if draft is not None and data.overview is None and settings.llm_repair_attempts:
-        overview_units = [
-            item
-            for item in records
-            if "overview" in item.tags and not ({"leadership", "third_party_role"} & item.tags)
-        ]
+    usable_response = draft is not None or warnings[-1:] == ["llm_invalid_structured_reply"]
+    if (
+        usable_response
+        and (data.overview is None or data.audience is None)
+        and settings.llm_repair_attempts
+    ):
         retry_context = build_context(
-            overview_units, min(1250, settings.context_tokens), settings.context_encoding
+            records,
+            min(1100, settings.context_tokens),
+            settings.context_encoding,
+            profile_only=True,
         )
         if retry_context.sources:
-            retry = await extractor.extract(domain, retry_context, overview_only=True)
+            retry = await extractor.extract(domain, retry_context, profile_only=True)
             usage = usage.combined_with(retry.usage)
             context_tokens += retry_context.tokens
             warnings.extend(retry.warnings)
             proof = ground(retry.draft, retry_context, [], domain)
-            if proof.overview:
-                data.overview = proof.overview
-                data.overview_evidence = proof.overview_evidence
-                warnings.append("overview_recovered_with_focused_retry")
-            else:
-                warnings.append("overview_unavailable_after_focused_retry")
+            if data.overview is None:
+                data.overview, data.overview_evidence = proof.overview, proof.overview_evidence
+                warnings.append(
+                    "overview_recovered_with_focused_retry"
+                    if proof.overview
+                    else "overview_unavailable_after_focused_retry"
+                )
+            if data.audience is None:
+                data.audience, data.audience_evidence = proof.audience, proof.audience_evidence
+                warnings.append(
+                    "audience_recovered_with_focused_retry"
+                    if proof.audience
+                    else "audience_unavailable_after_focused_retry"
+                )
     warnings.extend(await search.supplement(domain, data.leaders))
     populated = sum(
         bool(item) for item in (data.overview, data.audience, data.contacts, data.leaders)

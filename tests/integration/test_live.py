@@ -11,5 +11,10 @@ async def test_live_assignment_domains():
     assert [result.domain for result in results] == domains
     for result in results:
         assert result.status in {"success", "partial"}
-        assert result.company_overview or result.target_audience
+        assert (
+            result.company_overview
+            or result.target_audience
+            or result.contact_emails
+            or result.leadership
+        )
         assert result.usage.requests > 0

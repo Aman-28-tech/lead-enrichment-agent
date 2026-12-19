@@ -26,11 +26,25 @@ ROLE = re.compile(
     r"president|vice president|(?:VP|head) of [\w -]{2,30})\b",
     re.I,
 )
-AUDIENCE = re.compile(
-    r"\b(?:developers?|engineers?|teams?|enterprises?|organizations?|startups?|businesses|"
-    r"companies|builders?|agencies|industry|industries)\b",
+AUDIENCE_TERMS = (
+    r"developers?|engineers?|teams?|enterprises?|organizations?|startups?|businesses|"
+    r"companies|builders?|agencies|industry|industries"
+)
+AUDIENCE = re.compile(rf"\b(?:{AUDIENCE_TERMS})\b", re.I)
+AUDIENCE_SIGNAL = re.compile(
+    rf"\b(?:for|helps|serves|enables|built for|designed for)\s+(?:[\w-]+\s+){{0,3}}"
+    rf"(?:{AUDIENCE_TERMS})\b|"
+    r"\b(?:from\s+(?:small\s+)?businesses|for\s+(?:any|every)\s+size\s+project)\b",
     re.I,
 )
+DESCRIPTION = re.compile(
+    r"\b(?:platform for|is (?:an?|the) [\w -]{0,45}(?:platform|tool|service|database)|"
+    r"build(?:ing)?|deploy(?:ing)?|lets you|enables|provides|features|with a|"
+    r"monitoring|orchestration|infrastructure|automation|configurability)\b",
+    re.I,
+)
+PROSE_FIELDS = ("overview", "audience")
+MAX_WHOLE_EXCERPT = 220
 INJECTION = re.compile(
     r"\b(?:ignore|disregard|override|forget)\b.{0,55}\b(?:instructions?|prompt|rules|system)\b|"
     r"\b(?:system|assistant|developer)\s*(?:prompt|message)\s*:|"
@@ -51,7 +65,7 @@ TEAM_PAGE = re.compile(
 )
 THIRD_PARTY = re.compile(
     r"(?:^|/)(?:customers?|case-stud(?:y|ies)|testimonials?|partners?|integrations?|"
-    r"pricing|contact(?:-[^/]+)?|sales|support)(?:/|$)"
+    r"solutions?|careers?|pricing|contact(?:-[^/]+)?|sales|support)(?:/|$)"
 )
 THIRD_PARTY_HEADING = re.compile(
     r"\b(?:investors|testimonials|customer stories|what our customers say|our partners)\b",
@@ -165,7 +179,10 @@ def units(document: Document) -> list[Unit]:
             if AUDIENCE.search(chunk):
                 tags.add("audience")
                 score += 4
-            if kind in {"meta", "h1", "h2"} or (index < 6 and len(chunk) >= 45):
+            homepage_feature = (
+                not site_page and index < 35 and len(chunk) >= 45 and DESCRIPTION.search(chunk)
+            )
+            if kind in {"meta", "h1", "h2"} or (index < 6 and len(chunk) >= 45) or homepage_feature:
                 tags.add("overview")
                 score += 6 if official_company_page or not site_page else 2
             score += min(len(chunk), 220) / 220
@@ -188,35 +205,58 @@ class Context:
     tokens: int
 
 
-def build_context(records: list[Unit], maximum: int, encoding_name: str) -> Context:
+def _field_rank(item: Unit, field: str) -> float:
+    if field not in PROSE_FIELDS:
+        return item.score
+    path = urlsplit(item.url).path
+    first_party_description = path == "/" or leadership_source(item.url)
+    if field == "audience":
+        signal = AUDIENCE_SIGNAL.search(item.text)
+    else:
+        signal = DESCRIPTION.search(item.text)
+    return (
+        item.score
+        + (6 if signal else 0)
+        + (3 if first_party_description else 0)
+        + (1 if 30 <= len(item.text) <= MAX_WHOLE_EXCERPT else 0)
+        - (8 if "leadership" in item.tags else 0)
+    )
+
+
+def build_context(
+    records: list[Unit],
+    maximum: int,
+    encoding_name: str,
+    *,
+    profile_only: bool = False,
+) -> Context:
     tokenizer = encoding(encoding_name)
     distinct: dict[str, Unit] = {}
     for entry in sorted(records, key=lambda unit: -unit.score):
+        if "third_party_role" in entry.tags:
+            continue
         identity = re.sub(r"[\W_]+", " ", entry.text.casefold()).strip()
         distinct.setdefault(identity, entry)
     ranked = list(distinct.values())
+    if profile_only:
+        ranked = [
+            item
+            for item in ranked
+            if set(PROSE_FIELDS).intersection(item.tags)
+            and not {"contact", "leadership"}.intersection(item.tags)
+        ]
     # Reserve early slots for field diversity before allowing high-volume pages to dominate.
-    fields = ("overview", "audience", "leadership", "contact")
+    fields = PROSE_FIELDS if profile_only else (*PROSE_FIELDS, "leadership", "contact")
     buckets = {
         field: sorted(
             (entry for entry in ranked if field in entry.tags),
-            key=lambda item: (
-                # Marketing copy near the top of the home/about page is usually useful
-                # for description and audience; contact and leadership have their own queues.
-                not (
-                    field in {"overview", "audience"}
-                    and (leadership_source(item.url) or urlsplit(item.url).path == "/")
-                    and 38 <= len(item.text) <= 235
-                    and "leadership" not in item.tags
-                ),
-                -item.score,
-            ),
+            key=lambda item: -_field_rank(item, field),
         )
         for field in fields
     }
     anchors = [
         buckets[field][index]
-        for index in range(4)
+        for index in range(10 if profile_only else 4)
         for field in fields
         if index < len(buckets[field])
     ]
@@ -230,7 +270,12 @@ def build_context(records: list[Unit], maximum: int, encoding_name: str) -> Cont
             continue
         source = f"S{len(lines) + 1}"
         line = json.dumps(
-            {"id": source, "url": entry.url, "text": entry.text},
+            {
+                "id": source,
+                "url": entry.url,
+                "text": entry.text,
+                "fields": [field for field in fields if field in entry.tags],
+            },
             ensure_ascii=False,
             separators=(",", ":"),
         )

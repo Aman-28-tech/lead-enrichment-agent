@@ -63,7 +63,7 @@ class FounderSearch:
 def _matches(results: object, domain: str, name: str) -> dict[str, str]:
     if not isinstance(results, list):
         return {}
-    company = re.escape(domain.split(".")[0])
+    company = re.escape(domain.split(".")[0]).replace(r"\-", r"[-\s]+")
     matches = {}
     for item in results:
         if not isinstance(item, dict) or not isinstance(item.get("url"), str):

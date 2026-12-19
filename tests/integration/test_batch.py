@@ -7,7 +7,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from lead_enrichment.browser import Site
 from lead_enrichment.cli import write_output
 from lead_enrichment.config import Settings
-from lead_enrichment.models import Citation, Draft, DraftClaim, Result, Usage
+from lead_enrichment.models import Draft, ProseCitation, ProseClaim, Result, Usage
 from lead_enrichment.pipeline import run_batch
 from lead_enrichment.provider import Extraction
 
@@ -46,7 +46,10 @@ def fixture_site(monkeypatch):
                     await route.fulfill(
                         status=200,
                         content_type="text/html",
-                        body="<main><p>Contact sales@example.com.</p></main>",
+                        body=(
+                            '<main><p>Contact <a href="mailto:sales@example.com">'
+                            "sales@example.com</a>.</p></main>"
+                        ),
                     )
             elif url.endswith("/pricing"):
                 await route.fulfill(status=404, body="Not found")
@@ -65,8 +68,12 @@ def fixture_site(monkeypatch):
 
 
 class FixtureExtractor:
-    async def extract(self, domain, context, *, overview_only=False):
-        if overview_only:
+    def __init__(self, primary_invalid=False):
+        self.primary_invalid = primary_invalid
+
+    async def extract(self, domain, context, *, profile_only=False):
+        usage = Usage(requests=1, prompt_tokens=50, completion_tokens=10, total_tokens=60)
+        if profile_only:
             claims = []
             for sentence in (
                 "Fixture Systems builds device monitoring software for operations teams.",
@@ -76,16 +83,26 @@ class FixtureExtractor:
                     source for source, unit in context.sources.items() if sentence in unit.text
                 )
                 claims.append(
-                    DraftClaim(
+                    ProseClaim(
                         text=sentence,
-                        citation=Citation(source_id=source_id, quote=sentence),
+                        citation=ProseCitation(source_id=source_id, quote=None),
                     )
                 )
             return Extraction(
-                Draft(overview=claims, target_audience=None, contact_emails=[], leadership=[]),
-                Usage(requests=1, prompt_tokens=50, completion_tokens=10, total_tokens=60),
+                Draft(
+                    overview=claims,
+                    target_audience=ProseClaim(
+                        text="Operations teams",
+                        citation=ProseCitation(source_id=claims[0].citation.source_id, quote=None),
+                    ),
+                    contact_emails=[],
+                    leadership=[],
+                ),
+                usage,
                 [],
             )
+        if self.primary_invalid:
+            return Extraction(None, usage, ["llm_invalid_structured_reply"])
         assert "JavaScript rendered customer coverage" in context.serialized
         assert "CSS hidden material" not in context.serialized
         assert "SVG has no business evidence" not in context.serialized
@@ -98,21 +115,24 @@ class FixtureExtractor:
         )
         draft = Draft(
             overview=[],
-            target_audience=DraftClaim(
+            target_audience=ProseClaim(
                 text="Operations teams",
-                citation=Citation(source_id=source_id, quote=unit.text),
+                citation=ProseCitation(source_id=source_id, quote=unit.text),
             ),
             contact_emails=[],
             leadership=[],
         )
         return Extraction(
             draft,
-            Usage(requests=1, prompt_tokens=50, completion_tokens=10, total_tokens=60),
+            usage,
             [],
         )
 
 
-async def test_js_batch_retry_timeout_partial_and_atomic_report(fixture_site, tmp_path):
+@pytest.mark.parametrize("primary_invalid", [False, True])
+async def test_js_batch_retry_timeout_partial_and_atomic_report(
+    fixture_site, tmp_path, primary_invalid
+):
     settings = Settings(
         _env_file=None,
         min_page_interval_s=0.1,
@@ -124,7 +144,7 @@ async def test_js_batch_retry_timeout_partial_and_atomic_report(fixture_site, tm
     results = await run_batch(
         ["broken.com", "www.example.com", "localhost", "example.com"],
         settings,
-        extractor=FixtureExtractor(),
+        extractor=FixtureExtractor(primary_invalid),
     )
     bad, good, invalid, duplicate = results
     assert bad.status == "failed"
@@ -134,6 +154,7 @@ async def test_js_batch_retry_timeout_partial_and_atomic_report(fixture_site, tm
     assert good.company_overview and "device monitoring" in good.company_overview
     assert good.usage.total_tokens == 120
     assert "overview_recovered_with_focused_retry" in good.warnings
+    assert ("audience_recovered_with_focused_retry" in good.warnings) is primary_invalid
     assert [contact.email for contact in good.contact_emails] == ["sales@example.com"]
     assert good == duplicate
     assert invalid.status == "failed"
@@ -148,3 +169,7 @@ async def test_js_batch_retry_timeout_partial_and_atomic_report(fixture_site, tm
 
     assert TypeAdapter(list[Result]).validate_json(path.read_bytes()) == results
     assert list(tmp_path.iterdir()) == [path]
+    assert path.stat().st_mode & 0o444 == 0o444
+    sales_quote = good.contact_emails[0].evidence.quote
+    assert sales_quote.count("sales@example.com") == 1
+    assert "mailto:" not in sales_quote.lower()

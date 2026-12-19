@@ -119,6 +119,23 @@ async def test_robots_retries_temporary_errors_but_not_access_blocks(initial, hi
     assert len(responses) == hits
 
 
+async def test_robots_timeout_is_cached_fail_closed(monkeypatch):
+    hits = []
+
+    async def stall(self, url):
+        hits.append(url)
+        raise TimeoutError
+
+    monkeypatch.setattr(Robots, "_fetch", stall)
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200))
+    ) as client:
+        robots = Robots("example.com", client)
+        assert not await robots.allows("https://example.com/about")
+        assert not await robots.allows("https://example.com/team")
+    assert hits == ["https://example.com/robots.txt"]
+
+
 def test_retry_after():
     assert retry_delay(None, 0, 3) == 0.5
     assert retry_delay("2", 0, 3) == 2

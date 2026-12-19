@@ -141,6 +141,9 @@ async def scoped_proxy(domain: str) -> AsyncIterator[str]:
             asyncio.LimitOverrunError,
         ):
             writer.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
+            with suppress(OSError, TimeoutError):
+                async with asyncio.timeout(1):
+                    await writer.drain()
             return
         try:
             writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -198,8 +201,12 @@ class Robots:
         if host not in self.cache:
             async with self.lock:
                 if host not in self.cache:
-                    async with asyncio.timeout(12):
-                        self.cache[host] = await self._fetch(f"https://{host}/robots.txt")
+                    try:
+                        async with asyncio.timeout(12):
+                            self.cache[host] = await self._fetch(f"https://{host}/robots.txt")
+                    except TimeoutError:
+                        # Cache timeout fail-closed so subsequent pages do not keep stalling.
+                        self.cache[host] = False
         rules = self.cache[host]
         return rules if isinstance(rules, bool) else bool(rules.can_fetch(url, BOT))
 

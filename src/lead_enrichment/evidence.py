@@ -10,9 +10,10 @@ from urllib.parse import urlsplit
 
 from .browser import HTTP_URL
 from .discovery import in_scope
-from .models import Contact, Draft, DraftClaim, Evidence, Leader, sentence_count
+from .models import Contact, Draft, Evidence, Leader, ProseClaim, sentence_count
 from .processing import (
     AUDIENCE,
+    MAX_WHOLE_EXCERPT,
     ROLE,
     THIRD_PARTY,
     Context,
@@ -70,27 +71,42 @@ def _terms(text: str) -> set[str]:
     }
 
 
-def _supported(claim: DraftClaim, context: Context) -> Evidence | None:
-    match = exact_quote(context, claim.citation.source_id, claim.citation.quote)
+def _supported(claim: ProseClaim, context: Context, field: str) -> Evidence | None:
+    citation = claim.citation
+    if citation.quote is None:
+        unit = context.sources.get(citation.source_id)
+        if (
+            unit is None
+            or field not in unit.tags
+            or "third_party_role" in unit.tags
+            or not 8 <= len(unit.text) <= MAX_WHOLE_EXCERPT
+        ):
+            return None
+        return source(unit, unit.text) if _supports_text(claim.text, unit.text, 0.65) else None
+    match = exact_quote(context, citation.source_id, citation.quote)
     if not match:
         # Recover a miscited ID only if the verbatim excerpt resolves to one source page.
-        if claim.citation.source_id not in context.sources:
+        if citation.source_id not in context.sources:
             return None
         matches = {
             candidate[0].url: candidate
             for source_id in context.sources
-            if (candidate := exact_quote(context, source_id, claim.citation.quote))
+            if (candidate := exact_quote(context, source_id, citation.quote))
         }
         if len(matches) != 1:
             return None
         match = next(iter(matches.values()))
     unit, quote = match
-    terms = _terms(claim.text)
-    if not terms or len(terms & _terms(quote)) / len(terms) < 0.48:
-        return None
-    if set(re.findall(r"\d+", claim.text)) - set(re.findall(r"\d+", quote)):
-        return None
-    return source(unit, quote)
+    return source(unit, quote) if _supports_text(claim.text, quote, 0.48) else None
+
+
+def _supports_text(text: str, quote: str, threshold: float) -> bool:
+    terms = _terms(text)
+    return (
+        bool(terms)
+        and len(terms & _terms(quote)) / len(terms) >= threshold
+        and not (set(re.findall(r"\d+", text)) - set(re.findall(r"\d+", quote)))
+    )
 
 
 def folded(text: str) -> str:
@@ -151,7 +167,7 @@ def _owns_role(domain: str, unit: Unit, title: str, quote: str) -> bool:
     path = urlsplit(unit.url).path
     if THIRD_PARTY.search(path) or "third_party_role" in unit.tags:
         return False
-    brand = re.escape(domain.split(".")[0])
+    brand = re.escape(folded(domain.split(".")[0]))
     words = folded(quote)
     role = re.escape(folded(title))
     if re.search(rf"\b(?:{role} (?:at|of) {brand}|{brand}(?: s)? {role})\b", words, re.I):
@@ -169,7 +185,7 @@ def ground(draft: Draft | None, context: Context, records: list[Unit], domain: s
         return result
     if len(draft.overview) == 2:
         claims = draft.overview
-        excerpt_a, excerpt_b = (_supported(claim, context) for claim in claims)
+        excerpt_a, excerpt_b = (_supported(claim, context, "overview") for claim in claims)
         texts = [claim.text for claim in claims]
         if (
             excerpt_a
@@ -184,7 +200,7 @@ def ground(draft: Draft | None, context: Context, records: list[Unit], domain: s
     elif draft.overview:
         result.rejected += 1
     if draft.target_audience:
-        proof = _supported(draft.target_audience, context)
+        proof = _supported(draft.target_audience, context, "audience")
         audience = draft.target_audience.text
         if proof and AUDIENCE.search(audience) and not re.search(r"\d", audience):
             result.audience = draft.target_audience.text

@@ -59,12 +59,15 @@ SNAPSHOT = r"""() => {
     }
     return texts.join(' ').slice(0, 1700);
   };
+  const rawHrefOf = a => (typeof a.href === 'string' ? a.href : (a.href?.baseVal || ''));
   const links = [];
   for (const a of document.querySelectorAll('a[href]')) {
     if (links.length >= 1800) break;
     if (!visible(a) || a.closest('dialog')) continue;
+    const rawHref = rawHrefOf(a);
+    if (!rawHref) continue;
     const label = (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 160);
-    const href = a.href.slice(0, 2050);
+    const href = rawHref.slice(0, 2050);
     links.push([href, label]);
   }
   const blocks = [];
@@ -87,8 +90,21 @@ SNAPSHOT = r"""() => {
     if (blocks.length >= 690) break;
     if (!visible(a) || a.closest('dialog')) continue;
     const card = a.closest('article,li,figure,[class*=card i],[class*=member i]') || a.parentElement;
-    const aLabel = a.getAttribute('aria-label') || a.innerText;
-    const text = `${read(card)} ${aLabel} ${a.href.split('?')[0]}`.trim();
+    const cardText = read(card);
+    const lowerCard = cardText.toLowerCase();
+    const parts = [cardText];
+    const aLabel = (a.getAttribute('aria-label') || a.innerText || '').trim();
+    if (aLabel && !lowerCard.includes(aLabel.toLowerCase())) parts.push(aLabel);
+    const cleanHref = rawHrefOf(a).split('?')[0];
+    const hrefValue = cleanHref.toLowerCase().startsWith('mailto:') ? cleanHref.slice(7) : cleanHref;
+    if (
+      hrefValue &&
+      !lowerCard.includes(hrefValue.toLowerCase()) &&
+      !aLabel.toLowerCase().includes(hrefValue.toLowerCase())
+    ) {
+      parts.push(hrefValue);
+    }
+    const text = parts.filter(Boolean).join(' ').trim();
     if (text) blocks.push(['link', text.slice(0, 1700)]);
   }
   return {title: document.title.slice(0, 200), links, blocks};
