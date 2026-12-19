@@ -35,9 +35,51 @@ uv run lead-enrich postman.com supabase.com vapi.ai -o outputs/reproduction.json
 The model was local, so the token rates are explicitly zero. No external
 profile search was enabled. Public pages can change between runs.
 
-## Submitted run: December 19, 2026
+## Final QA run: December 19, 2026
 
-The CLI generated [`outputs/output.json`](../outputs/output.json) in **248.32 s**
+The updated CLI generated [`outputs/output.json`](../outputs/output.json) with
+**12 of 12 field groups populated**, up from 9 of 12 in `39ee7e7`. All three
+domains returned `success`. The 30 page visits returned HTTP 200. The checked-in
+file passed the strict `Result` schema, and 22 evidence items were independently
+checked against text, descriptions, or profile links on 12 official pages.
+
+| Domain | Field groups | Confidence | Provider tokens | Duration |
+| --- | ---: | ---: | ---: | ---: |
+| `postman.com` | 4/4 → 4/4 | 0.951 → 0.907 | 4,343 → 6,017 | 134.30 s → 132.83 s |
+| `supabase.com` | 2/4 → 4/4 | 0.398 → 0.908 | 6,471 → 5,698 | 151.27 s → 115.33 s |
+| `vapi.ai` | 3/4 → 4/4 | 0.618 → 0.908 | 6,074 → 5,644 | 111.95 s → 72.84 s |
+| **Batch** | **9/12 → 12/12** | — | **16,888 → 17,359** | **248.32 s → 192.52 s** |
+
+The model made six requests and reported 15,598 prompt and 1,761 completion
+tokens. Metered model API charges were **$0.00**. Both runs used the same local
+model and environment settings; network conditions, model queueing, and site
+content can vary. These are observed run times, not a controlled speed benchmark.
+
+- **Postman:** The [press page](https://www.postman.com/company/press-media)
+  supplies both overview excerpts and three founders with LinkedIn profiles.
+  The [product page](https://www.postman.com/product) supports a more specific
+  audience. The confidence score decreased because the unchanged formula weights
+  the press page below the previous about page. Counts in the overview are
+  Postman's published figures.
+- **Supabase:** Its [company page](https://supabase.com/company) and
+  [homepage](https://supabase.com/) supply the overview. The
+  [AI Builders page](https://supabase.com/solutions/ai-builders) supports
+  one identified audience segment, not an exhaustive ICP.
+- **Vapi:** The [homepage](https://vapi.ai/) supports both overview sentences
+  and the developer audience. Its [appointment announcement](https://vapi.ai/blog/meet-nathalie-criou)
+  explicitly identifies Nathalie Criou as VP of Product.
+
+All three overviews used the extractive fallback after model-generated summaries
+failed grounding. Vapi's role was recovered from its first-party announcement.
+No unsupported provider draft was published. Supabase and Vapi still have null
+LinkedIn URLs; optional external search was not configured for this run.
+
+## Original submitted run: December 19, 2026
+
+This section refers to the historical report at
+[`39ee7e7`](https://github.com/Aman-28-tech/lead-enrichment-agent/blob/39ee7e7/outputs/output.json).
+
+The CLI generated that report in **248.32 s**
 of wall time. All 30 page outcomes were HTTP 200, and all three domains yielded
 grounded data. Fields in the coverage column are overview, audience, generic
 contact, and leadership; a LinkedIn URL is optional.
@@ -107,9 +149,9 @@ continue to treat explicit access denials as final.
 
 ## Quality checks
 
-- Local Ruff lint and format check, Mypy strict mode, and all 37 deterministic
-  tests passed. A fresh locked Python 3.11 environment also verified
-  the CLI and ran the same tests.
+- Local Ruff lint and format check, Mypy strict mode, and all 52 deterministic
+  tests passed on the updated implementation. The updated source was also
+  verified in [GitHub Actions](https://github.com/Aman-28-tech/lead-enrichment-agent/actions/runs/50466847275).
 - GitHub Actions built the Docker image and executed its CLI help smoke test.
   The same workflow ran lint, typing checks and Chromium fixture tests on
   Ubuntu with Python 3.11 and 3.13.

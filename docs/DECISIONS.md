@@ -11,3 +11,6 @@
 | Live review | Use a local 4B Instruct model for the measured run. | Reproducible without paid credentials; runtime depends on the machine and label quality still requires evidence review. |
 | Live review | Make one narrower overview request when a valid first reply lacks a grounded overview. | An extra request can recover a useful description without loosening citation checks; its token usage and runtime are included. |
 | Live review | Drop redundant OS-synthesized NAT64 answers rather than dialing them. | Allows the verified IPv4 address to work on dual-stack networks; unmatched aliases and any private DNS answers still fail closed. |
+| Final QA | Let prose cite a short, field-marked excerpt by ID. | Removes a copying step for the model. The saved proof is verbatim and whole-excerpt selections must meet a higher lexical threshold. |
+| Final QA | Focus the existing recovery pass on overview and audience. | Can recover after an incomplete or malformed primary reply; it cannot overwrite validated fields or run after a provider outage. |
+| Final QA | Fall back to exact first-party product language or an explicit leadership appointment after model recovery. | Improves recall when paraphrased model output fails grounding. Keeps original excerpts and the existing confidence calculation; site marketing claims are still attributed to their source. |

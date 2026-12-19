@@ -5,7 +5,7 @@ Playwright crawler discovers pages that can fill gaps in the available evidence.
 An OpenAI-compatible model receives clean, token-bounded excerpts. A validation
 step checks citations and identifiers before saving results.
 
-[Live sample output](outputs/output.json) · [Walkthrough recording](https://github.com/Aman-28-tech/lead-enrichment-agent/releases/download/v1.0.0/walkthrough.mp4) ·
+[Live sample output](outputs/output.json) · [Walkthrough recording](https://github.com/Aman-28-tech/lead-enrichment-agent/releases/download/v1.1.0/walkthrough.mp4) ·
 [Measured evaluation](docs/EVALUATION.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Requirements matrix](docs/IMPLEMENTATION_PLAN.md)
 
@@ -59,7 +59,7 @@ or `null`), audience, generic business contacts, leadership and any supported pe
 LinkedIn profiles, evidence excerpts and URLs, page outcomes, elapsed processing
 time, token usage, estimated cost when configured, and warnings.
 `context_tokens` totals the application-tokenized evidence sent for the initial
-extraction and any focused overview retry; `usage` reports provider counters.
+extraction and any focused recovery request; `usage` reports provider counters.
 
 - `success`: overview, audience, at least one contact, and at least one leader.
 - `partial`: at least one of those fields was grounded.
@@ -79,7 +79,8 @@ and provenance heuristic, not a probability of factual accuracy.
 
 `.env.example` lists the settings. `MAX_PAGES`, `MAX_DEPTH`, `CRAWL_TIMEOUT_S`,
 `CONCURRENCY` and `CONTEXT_TOKENS` control work. Keep concurrency at `1` or `2` for
-small local models. `TAVILY_API_KEY` enables a bounded external lookup only for
+small local models. Setting `LLM_REPAIR_ATTEMPTS=0` disables both structured
+reply repair and the focused retry. `TAVILY_API_KEY` enables a bounded external lookup only for
 already identified founders with a missing LinkedIn profile. Without configured
 token prices, `estimated_cost_usd` is `null`; returned token counts remain available.
 
@@ -91,4 +92,5 @@ uv run pytest
 ```
 
 See [testing](docs/TESTING.md), [container deployment](docs/DEPLOYMENT.md),
-[repository structure](STRUCTURE.md), and the [walkthrough script](docs/DEMO.md).
+[repository structure](STRUCTURE.md), [QA report](docs/QA_REPORT.md), and the
+[walkthrough script](docs/DEMO.md).

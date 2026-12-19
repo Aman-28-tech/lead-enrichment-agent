@@ -17,8 +17,14 @@ interceptor. It exercises JavaScript rendering, cleaning, link deduplication,
 isolation, strict output round-trip and atomic export. The proxy and robots
 unit tests exercise network guards and policy separately. HTTPX mocks cover
 structured-format fallback, malformed-reply repair, usage and rate limits.
-The batch fixture also checks recovery from a missing overview using focused
-evidence, and aggregation of both model calls in the same usage record.
+The batch fixture checks focused recovery after both a valid incomplete reply and
+a malformed structured reply, and aggregation of both model calls in one usage
+record. The focused-schema fixture verifies that sourced phrases become two
+sentences with verbatim evidence. Grounding tests check that whole-excerpt references stay field-scoped,
+length-bounded, and subject to numeric and lexical support checks.
+Provider tests verify that a schema-invalid item does not invalidate other
+fields in a parseable reply. Extractive fallback tests reject customer pages
+and leaders whose title or employer is not explicitly supported.
 
 The tokenizer downloads the public `o200k_base` vocabulary on first use unless it
 is cached. The fixture suite never contacts a company website or a model service.

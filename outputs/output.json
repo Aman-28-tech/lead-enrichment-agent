@@ -1,23 +1,23 @@
 [
   {
     "domain": "postman.com",
-    "company_overview": "Postman is an API platform for building and using APIs that simplifies each step of the API lifecycle and streamlines collaboration so you can create better APIs—faster. Postman's platform delivers high productivity for developers, great quality for APIs, and airtight governance for organizations across the world.",
+    "company_overview": "Postman is the leading collaboration platform for API-development, used by more than 50 million users and 500,000 companies worldwide. Postman is an elegant, flexible environment used to build connected software via APIs, quickly, easily and accurately.",
     "overview_evidence": [
       {
-        "url": "https://www.postman.com/company/about-postman",
-        "quote": "Postman is an API platform for building and using APIs. Postman simplifies each step of the API lifecycle and streamlines collaboration so you can create better APIs—faster.",
+        "url": "https://www.postman.com/company/press-media",
+        "quote": "Postman is the leading collaboration platform for API-development, used by more than 50 million users and 500,000 companies worldwide.",
         "origin": "company_site"
       },
       {
-        "url": "https://www.postman.com/company/about-postman",
-        "quote": "The Postman API Platform delivers high productivity for developers, great quality for APIs, and airtight governance for organizations across the world.",
+        "url": "https://www.postman.com/company/press-media",
+        "quote": "Postman is an elegant, flexible environment used to build connected software via APIs, quickly, easily and accurately.",
         "origin": "company_site"
       }
     ],
-    "target_audience": "Developers building and using APIs",
+    "target_audience": "Developers, QA engineers, API and platform teams, and security and governance teams",
     "audience_evidence": {
-      "url": "https://www.postman.com/company/about-postman",
-      "quote": "Postman is an API platform for building and using APIs.",
+      "url": "https://www.postman.com/product",
+      "quote": "Developers, QA engineers, API and platform teams, and security and governance teams use Postman, along with the coding agents they work with. Common jobs include:",
       "origin": "company_site"
     },
     "contact_emails": [
@@ -58,7 +58,7 @@
         },
         "linkedin_evidence": {
           "url": "https://www.postman.com/company/press-media",
-          "quote": "Follow Abhinav on Twitter → Connect with Abhinav on LinkedIn → Connect with Abhinav on LinkedIn → https://www.linkedin.com/in/abhinavasthana",
+          "quote": "Follow Abhinav on Twitter → Connect with Abhinav on LinkedIn → https://www.linkedin.com/in/abhinavasthana",
           "origin": "company_site"
         }
       },
@@ -73,7 +73,7 @@
         },
         "linkedin_evidence": {
           "url": "https://www.postman.com/company/press-media",
-          "quote": "Follow Abhijit on Twitter → Connect with Abhijit on LinkedIn → Connect with Abhijit on LinkedIn → https://in.linkedin.com/in/abhijitkane",
+          "quote": "Follow Abhijit on Twitter → Connect with Abhijit on LinkedIn → https://in.linkedin.com/in/abhijitkane",
           "origin": "company_site"
         }
       },
@@ -88,12 +88,12 @@
         },
         "linkedin_evidence": {
           "url": "https://www.postman.com/company/press-media",
-          "quote": "Follow Ankit on Twitter → Connect with Ankit on LinkedIn → Connect with Ankit on LinkedIn → https://www.linkedin.com/in/ankit-sobti",
+          "quote": "Follow Ankit on Twitter → Connect with Ankit on LinkedIn → https://www.linkedin.com/in/ankit-sobti",
           "origin": "company_site"
         }
       }
     ],
-    "confidence_score": 0.951,
+    "confidence_score": 0.907,
     "status": "success",
     "pages_visited": [
       {
@@ -167,24 +167,42 @@
         "attempts": 1
       }
     ],
-    "duration_seconds": 134.295,
-    "context_tokens": 3196,
+    "duration_seconds": 132.829,
+    "context_tokens": 4283,
     "usage": {
-      "requests": 1,
-      "responses_with_usage": 1,
-      "prompt_tokens": 3718,
-      "completion_tokens": 625,
-      "total_tokens": 4343,
+      "requests": 2,
+      "responses_with_usage": 2,
+      "prompt_tokens": 5172,
+      "completion_tokens": 845,
+      "total_tokens": 6017,
       "estimated_cost_usd": 0.0
     },
-    "warnings": []
+    "warnings": [
+      "unsupported_model_claims_dropped:1",
+      "overview_recovered_from_exact_company_text"
+    ]
   },
   {
     "domain": "supabase.com",
-    "company_overview": null,
-    "overview_evidence": [],
-    "target_audience": null,
-    "audience_evidence": null,
+    "company_overview": "Supabase is the community that builds the infrastructure for your applications. Supabase is built in the open because we believe great developer tools should be transparent, inspectable, and owned by the community.",
+    "overview_evidence": [
+      {
+        "url": "https://supabase.com/company",
+        "quote": "Supabase is the community that builds the infrastructure for your applications.",
+        "origin": "company_site"
+      },
+      {
+        "url": "https://supabase.com/",
+        "quote": "Supabase is built in the open because we believe great developer tools should be transparent, inspectable, and owned by the community.",
+        "origin": "company_site"
+      }
+    ],
+    "target_audience": "AI Builders",
+    "audience_evidence": {
+      "url": "https://supabase.com/solutions/ai-builders",
+      "quote": "Supabase for AI Builders",
+      "origin": "company_site"
+    },
     "contact_emails": [
       {
         "email": "help-events@supabase.com",
@@ -208,8 +226,8 @@
         "linkedin_evidence": null
       }
     ],
-    "confidence_score": 0.398,
-    "status": "partial",
+    "confidence_score": 0.908,
+    "status": "success",
     "pages_visited": [
       {
         "url": "https://supabase.com/",
@@ -282,29 +300,40 @@
         "attempts": 1
       }
     ],
-    "duration_seconds": 151.274,
-    "context_tokens": 4443,
+    "duration_seconds": 115.326,
+    "context_tokens": 4265,
     "usage": {
       "requests": 2,
       "responses_with_usage": 2,
-      "prompt_tokens": 5632,
-      "completion_tokens": 839,
-      "total_tokens": 6471,
+      "prompt_tokens": 5262,
+      "completion_tokens": 436,
+      "total_tokens": 5698,
       "estimated_cost_usd": 0.0
     },
     "warnings": [
-      "unsupported_model_claims_dropped:7",
-      "overview_unavailable_after_focused_retry"
+      "unsupported_model_claims_dropped:4",
+      "overview_recovered_from_exact_company_text"
     ]
   },
   {
     "domain": "vapi.ai",
-    "company_overview": null,
-    "overview_evidence": [],
-    "target_audience": "From small businesses to global enterprises, Vapi enables organizations of all kinds to speak human to their customers",
+    "company_overview": "The product lets users build, test, and deploy advanced voice AI agents in minutes with Vapi. Its capabilities include orchestration, real-time monitoring, and enterprise-grade configurability built for scale.",
+    "overview_evidence": [
+      {
+        "url": "https://vapi.ai/",
+        "quote": "Build, test, and deploy advanced voice AI agents in minutes with Vapi.",
+        "origin": "company_site"
+      },
+      {
+        "url": "https://vapi.ai/",
+        "quote": "Orchestration, real-time monitoring, and enterprise-grade configurability built for scale.",
+        "origin": "company_site"
+      }
+    ],
+    "target_audience": "Developers creating conversational voice AI",
     "audience_evidence": {
-      "url": "https://vapi.ai/customers",
-      "quote": "From small businesses to global enterprises, Vapi enables organizations of all kinds to speak human to their customers",
+      "url": "https://vapi.ai/",
+      "quote": "Build, test, and deploy advanced voice AI agents in minutes with Vapi. The platform for developers creating conversational voice AI.",
       "origin": "company_site"
     },
     "contact_emails": [
@@ -324,14 +353,14 @@
         "linkedin_url": null,
         "evidence": {
           "url": "https://vapi.ai/blog/meet-nathalie-criou",
-          "quote": "A few months ago, Nathalie Criou joined Vapi as VP of Product.",
+          "quote": "Nathalie Criou joined Vapi as VP of Product",
           "origin": "company_site"
         },
         "linkedin_evidence": null
       }
     ],
-    "confidence_score": 0.618,
-    "status": "partial",
+    "confidence_score": 0.908,
+    "status": "success",
     "pages_visited": [
       {
         "url": "https://vapi.ai/",
@@ -404,19 +433,20 @@
         "attempts": 1
       }
     ],
-    "duration_seconds": 111.949,
-    "context_tokens": 4445,
+    "duration_seconds": 72.838,
+    "context_tokens": 4294,
     "usage": {
       "requests": 2,
       "responses_with_usage": 2,
-      "prompt_tokens": 5444,
-      "completion_tokens": 630,
-      "total_tokens": 6074,
+      "prompt_tokens": 5164,
+      "completion_tokens": 480,
+      "total_tokens": 5644,
       "estimated_cost_usd": 0.0
     },
     "warnings": [
-      "unsupported_model_claims_dropped:2",
-      "overview_unavailable_after_focused_retry"
+      "unsupported_model_claims_dropped:5",
+      "overview_recovered_from_exact_company_text",
+      "leadership_recovered_from_company_announcement"
     ]
   }
 ]
