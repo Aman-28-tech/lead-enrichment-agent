@@ -150,6 +150,8 @@ def test_profile_pass_prioritizes_explicit_audience_and_rejects_overlong_whole_e
     audience_order = [u.text for u in context.sources.values() if "audience" in u.tags]
     assert audience_order[0] == audience
     assert "Jane Jones" not in context.serialized
+    assert long_description not in context.serialized
+    context = build_context(records, 300, "o200k_base")
     old_source = next(key for key, unit in context.sources.items() if unit.text == long_description)
     draft = Draft.model_validate(
         {
@@ -353,6 +355,54 @@ async def test_provider_keeps_valid_fields_when_one_structured_item_is_invalid()
     assert [leader.name for leader in result.draft.leadership] == ["Mira Nolan"]
     assert result.warnings == ["llm_invalid_fields_dropped"]
     assert result.usage.requests == 1
+
+
+async def test_focused_provider_uses_short_phrases_with_whole_excerpt_grounding():
+    records = [
+        Unit(URL, DESCRIPTION, 10, frozenset({"overview", "audience"})),
+        Unit(URL, FEATURE, 8, frozenset({"overview"})),
+    ]
+    context = build_context(records, 300, "o200k_base", profile_only=True)
+
+    def respond(request):
+        payload = json.loads(request.content)
+        assert payload["response_format"]["json_schema"]["name"] == "profile"
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "offer": {
+                                        "source_id": "S1",
+                                        "phrase": "device monitoring software",
+                                    },
+                                    "capability": {"source_id": "S2", "phrase": "dashboard alerts"},
+                                    "audience": {"source_id": "S1", "phrase": "operations teams"},
+                                    "leadership": [],
+                                }
+                            )
+                        }
+                    }
+                ],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        result = await OpenAIExtractor(Settings(_env_file=None), client).extract(
+            "example.com",
+            context,
+            profile_only=True,
+        )
+    data = ground(result.draft, context, records, "example.com")
+    assert (
+        data.overview
+        == "The company offers device monitoring software. It also offers dashboard alerts."
+    )
+    assert [item.quote for item in data.overview_evidence] == [DESCRIPTION, FEATURE]
+    assert data.audience == "operations teams"
 
 
 def test_search_candidates_require_role_name_and_company():

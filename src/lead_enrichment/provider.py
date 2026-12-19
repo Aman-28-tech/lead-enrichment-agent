@@ -13,7 +13,7 @@ import httpx
 from pydantic import ValidationError
 
 from .config import Settings
-from .models import Draft, Usage
+from .models import Draft, ProfileDraft, Usage
 from .network import RETRYABLE_HTTP, retry_delay
 from .processing import MAX_WHOLE_EXCERPT, Context
 
@@ -45,6 +45,18 @@ appear together. Use company/team pages, company funding bylines, or announcemen
 link the role to the company. Ignore customers, investors, and competitors. Give a displayed
 personal LinkedIn profile only if linked to that person; otherwise use null. Keep quotations
 under 200 characters; do not copy an entire passage to cite a single fact."""
+FOCUSED_SYSTEM = f"""
+Return four keys: offer, capability, audience, and leadership. The first three values
+are null or {{phrase,source_id}}. Give concise noun phrases, not full sentences.
+offer fits after 'The company offers', e.g. 'a platform for building web applications'.
+capability fits after 'It also offers', e.g. 'real-time monitoring'. Pick one distinct feature.
+audience fits after 'Built for', e.g. 'developers building web applications'.
+Use overview-marked excerpts for offer and capability, and audience-marked excerpts for
+audience. Select short excerpts of at most {MAX_WHOLE_EXCERPT} characters. Do not combine
+facts across excerpts or include slogans or usage figures.
+Leadership is [] unless a leadership-marked excerpt identifies an executive of this company.
+Return up to two {{name,title,linkedin_url,citation}} entries. Copy a short, exact quote
+containing the name and title in the citation. Exclude customers, investors, and competitors."""
 
 
 def _provider_schema(node: object) -> object:
@@ -70,6 +82,7 @@ def _provider_schema(node: object) -> object:
 
 
 SCHEMA = _provider_schema(Draft.model_json_schema())
+PROFILE_SCHEMA = _provider_schema(ProfileDraft.model_json_schema())
 
 
 def _recover_fields(text: str, error: ValidationError) -> Draft | None:
@@ -187,10 +200,14 @@ class OpenAIExtractor:
                 for repair in range(self.settings.llm_repair_attempts + 1):
                     text = await self._response(domain, context, mode, repair, meter, profile_only)
                     try:
-                        draft = Draft.model_validate_json(text)
+                        draft = (
+                            ProfileDraft.model_validate_json(text).to_draft()
+                            if profile_only
+                            else Draft.model_validate_json(text)
+                        )
                         return Extraction(draft, meter.summary(self.settings), warnings)
                     except ValidationError as error:
-                        if salvaged := _recover_fields(text, error):
+                        if not profile_only and (salvaged := _recover_fields(text, error)):
                             warnings.append("llm_invalid_fields_dropped")
                             return Extraction(salvaged, meter.summary(self.settings), warnings)
                         warnings.append("llm_invalid_structured_reply")
@@ -212,17 +229,10 @@ class OpenAIExtractor:
         meter: Meter,
         profile_only: bool,
     ) -> str:
-        system = (
-            BASE_SYSTEM
-            + PROFILE_SYSTEM
-            + (
-                "\nFor this pass return empty contact_emails and leadership."
-                if profile_only
-                else OTHER_SYSTEM
-            )
-        )
+        system = BASE_SYSTEM + (FOCUSED_SYSTEM if profile_only else PROFILE_SYSTEM + OTHER_SYSTEM)
+        schema = PROFILE_SCHEMA if profile_only else SCHEMA
         if mode != "schema":
-            system += "\nJSON Schema:\n" + json.dumps(SCHEMA, separators=(",", ":"))
+            system += "\nJSON Schema:\n" + json.dumps(schema, separators=(",", ":"))
         if repair:
             system += "\nA previous reply was invalid. Check each key, data type and exact quote."
         payload: dict[str, object] = {
@@ -243,7 +253,11 @@ class OpenAIExtractor:
         if mode == "schema":
             payload["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {"name": "enrichment", "strict": True, "schema": SCHEMA},
+                "json_schema": {
+                    "name": "profile" if profile_only else "enrichment",
+                    "strict": True,
+                    "schema": schema,
+                },
             }
         elif mode == "json":
             payload["response_format"] = {"type": "json_object"}

@@ -7,7 +7,15 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from lead_enrichment.browser import Site
 from lead_enrichment.cli import write_output
 from lead_enrichment.config import Settings
-from lead_enrichment.models import Draft, ProseCitation, ProseClaim, Result, Usage
+from lead_enrichment.models import (
+    Citation,
+    Draft,
+    DraftLeader,
+    ProseCitation,
+    ProseClaim,
+    Result,
+    Usage,
+)
 from lead_enrichment.pipeline import run_batch
 from lead_enrichment.provider import Extraction
 
@@ -88,6 +96,23 @@ class FixtureExtractor:
                         citation=ProseCitation(source_id=source_id, quote=None),
                     )
                 )
+            leaders = []
+            if self.primary_invalid:
+                role_id = next(
+                    source
+                    for source, unit in context.sources.items()
+                    if "Mira Nolan | Co-founder and CEO" in unit.text
+                )
+                leaders.append(
+                    DraftLeader(
+                        name="Mira Nolan",
+                        title="Co-founder and CEO",
+                        linkedin_url=None,
+                        citation=Citation(
+                            source_id=role_id, quote="Mira Nolan | Co-founder and CEO"
+                        ),
+                    )
+                )
             return Extraction(
                 Draft(
                     overview=claims,
@@ -96,7 +121,7 @@ class FixtureExtractor:
                         citation=ProseCitation(source_id=claims[0].citation.source_id, quote=None),
                     ),
                     contact_emails=[],
-                    leadership=[],
+                    leadership=leaders,
                 ),
                 usage,
                 [],
@@ -149,12 +174,13 @@ async def test_js_batch_retry_timeout_partial_and_atomic_report(
     bad, good, invalid, duplicate = results
     assert bad.status == "failed"
     assert bad.pages_visited[0].status_code == 403
-    assert good.status == "partial"
+    assert good.status == ("success" if primary_invalid else "partial")
     assert good.target_audience == "Operations teams"
     assert good.company_overview and "device monitoring" in good.company_overview
     assert good.usage.total_tokens == 120
     assert "overview_recovered_with_focused_retry" in good.warnings
     assert ("audience_recovered_with_focused_retry" in good.warnings) is primary_invalid
+    assert ("leadership_recovered_with_focused_retry" in good.warnings) is primary_invalid
     assert [contact.email for contact in good.contact_emails] == ["sales@example.com"]
     assert good == duplicate
     assert invalid.status == "failed"

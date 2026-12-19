@@ -72,6 +72,50 @@ class Draft(Contract):
     leadership: Annotated[list[DraftLeader], Field(max_length=8)]
 
 
+class SourcedPhrase(Contract):
+    phrase: Annotated[str, Field(min_length=3, max_length=150)]
+    source_id: Annotated[str, Field(pattern=r"^S[1-9][0-9]*$", max_length=8)]
+
+    @field_validator("phrase")
+    @classmethod
+    def validate_phrase(cls, value: str) -> str:
+        phrase = value.rstrip(".!? ")
+        if not any(character.isalpha() for character in phrase) or sentence_count(phrase) != 1:
+            raise ValueError("expected a single phrase")
+        return phrase
+
+    def claim(self, prefix: str = "") -> ProseClaim:
+        return ProseClaim(
+            text=f"{prefix}{self.phrase}." if prefix else self.phrase,
+            citation=ProseCitation(source_id=self.source_id, quote=None),
+        )
+
+
+class ProfileDraft(Contract):
+    offer: SourcedPhrase | None
+    capability: SourcedPhrase | None
+    audience: SourcedPhrase | None
+    leadership: Annotated[list[DraftLeader], Field(max_length=2)]
+
+    def to_draft(self) -> Draft:
+        overview = []
+        if (
+            self.offer
+            and self.capability
+            and self.offer.phrase.casefold() != self.capability.phrase.casefold()
+        ):
+            overview = [
+                self.offer.claim("The company offers "),
+                self.capability.claim("It also offers "),
+            ]
+        return Draft(
+            overview=overview,
+            target_audience=self.audience.claim() if self.audience else None,
+            contact_emails=[],
+            leadership=self.leadership,
+        )
+
+
 class Evidence(Contract):
     url: HttpUrl
     quote: Quote

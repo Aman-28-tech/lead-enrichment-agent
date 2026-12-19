@@ -120,9 +120,10 @@ async def _enrich(
     if data.rejected:
         warnings.append(f"unsupported_model_claims_dropped:{data.rejected}")
     usable_response = draft is not None or warnings[-1:] == ["llm_invalid_structured_reply"]
+    recover_leaders = not data.leaders and any("leadership" in item.tags for item in records)
     if (
         usable_response
-        and (data.overview is None or data.audience is None)
+        and (data.overview is None or data.audience is None or recover_leaders)
         and settings.llm_repair_attempts
     ):
         retry_context = build_context(
@@ -130,13 +131,14 @@ async def _enrich(
             min(1100, settings.context_tokens),
             settings.context_encoding,
             profile_only=True,
+            include_leadership=recover_leaders,
         )
         if retry_context.sources:
             retry = await extractor.extract(domain, retry_context, profile_only=True)
             usage = usage.combined_with(retry.usage)
             context_tokens += retry_context.tokens
             warnings.extend(retry.warnings)
-            proof = ground(retry.draft, retry_context, [], domain)
+            proof = ground(retry.draft, retry_context, records, domain)
             if data.overview is None:
                 data.overview, data.overview_evidence = proof.overview, proof.overview_evidence
                 warnings.append(
@@ -151,6 +153,9 @@ async def _enrich(
                     if proof.audience
                     else "audience_unavailable_after_focused_retry"
                 )
+            if recover_leaders and proof.leaders:
+                data.leaders = proof.leaders
+                warnings.append("leadership_recovered_with_focused_retry")
     warnings.extend(await search.supplement(domain, data.leaders))
     populated = sum(
         bool(item) for item in (data.overview, data.audience, data.contacts, data.leaders)

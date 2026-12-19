@@ -229,6 +229,7 @@ def build_context(
     encoding_name: str,
     *,
     profile_only: bool = False,
+    include_leadership: bool = False,
 ) -> Context:
     tokenizer = encoding(encoding_name)
     distinct: dict[str, Unit] = {}
@@ -238,12 +239,16 @@ def build_context(
         identity = re.sub(r"[\W_]+", " ", entry.text.casefold()).strip()
         distinct.setdefault(identity, entry)
     ranked = list(distinct.values())
+    focused_leaders: list[Unit] = []
     if profile_only:
-        ranked = [
+        if include_leadership:
+            focused_leaders = [item for item in ranked if "leadership" in item.tags][:3]
+        ranked = focused_leaders + [
             item
             for item in ranked
             if set(PROSE_FIELDS).intersection(item.tags)
             and not {"contact", "leadership"}.intersection(item.tags)
+            and len(item.text) <= MAX_WHOLE_EXCERPT
         ]
     # Reserve early slots for field diversity before allowing high-volume pages to dominate.
     fields = PROSE_FIELDS if profile_only else (*PROSE_FIELDS, "leadership", "contact")
@@ -260,7 +265,7 @@ def build_context(
         for field in fields
         if index < len(buckets[field])
     ]
-    ordered = dict.fromkeys(anchors + ranked)
+    ordered = dict.fromkeys(anchors[:4] + focused_leaders + anchors[4:] + ranked)
     selected: dict[str, Unit] = {}
     lines: list[str] = []
     token_count = 2
@@ -274,7 +279,11 @@ def build_context(
                 "id": source,
                 "url": entry.url,
                 "text": entry.text,
-                "fields": [field for field in fields if field in entry.tags],
+                "fields": [
+                    field
+                    for field in (*PROSE_FIELDS, "leadership", "contact")
+                    if field in entry.tags
+                ],
             },
             ensure_ascii=False,
             separators=(",", ":"),
