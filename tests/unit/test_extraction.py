@@ -6,7 +6,13 @@ from pydantic import ValidationError
 
 from lead_enrichment.browser import Document
 from lead_enrichment.config import Settings
-from lead_enrichment.evidence import confidence, ground
+from lead_enrichment.evidence import (
+    Grounded,
+    confidence,
+    ground,
+    recover_announced_leaders,
+    recover_overview,
+)
 from lead_enrichment.models import Draft
 from lead_enrichment.processing import Context, Unit, build_context, encoding, units
 from lead_enrichment.provider import OpenAIExtractor
@@ -109,6 +115,70 @@ def test_unverifiable_citation_and_strict_fields():
     assert ground(draft, context, [], "example.com").audience is None
     with pytest.raises(ValidationError):
         Draft.model_validate({**draft.model_dump(), "confidence_score": "1"})
+
+
+def test_extractive_recovery_reuses_first_party_product_text():
+    records = units(
+        Document(
+            "https://fixture.com/",
+            "Fixture",
+            [],
+            [
+                (
+                    "meta",
+                    "Build monitoring dashboards for industrial buildings. "
+                    "The platform provides real-time equipment alerts and configurable notifications.",
+                ),
+            ],
+        )
+    )
+    result = Grounded()
+    recover_overview(result, records, "fixture.com")
+    assert result.overview == (
+        "The product lets users build monitoring dashboards for industrial buildings. "
+        "The platform provides real-time equipment alerts and configurable notifications."
+    )
+    assert (
+        result.overview_evidence[0].quote == "Build monitoring dashboards for industrial buildings."
+    )
+    assert result.overview_evidence[1].quote == (
+        "The platform provides real-time equipment alerts and configurable notifications."
+    )
+    result = Grounded()
+    recover_overview(
+        result,
+        [
+            Unit(
+                "https://fixture.com/customers/other",
+                records[0].text,
+                20,
+                frozenset({"overview"}),
+            )
+        ],
+        "fixture.com",
+    )
+    assert result.overview is None
+
+
+def test_announcement_recovery_requires_explicit_company_and_executive_role():
+    records = units(
+        Document(
+            "https://fixture.com/blog/news",
+            "Fixture",
+            [],
+            [
+                ("p", "Mira Nolan joined Fixture as VP of Engineering."),
+                ("p", "Jane Khan joined Other as CEO."),
+                ("p", "Dana Park joined Fixture as an assistant to the CEO."),
+            ],
+        )
+    )
+    result = Grounded()
+    recover_announced_leaders(result, records, "fixture.com")
+    assert [(person.name, person.title) for person in result.leaders] == [
+        ("Mira Nolan", "VP of Engineering")
+    ]
+    assert result.leaders[0].evidence.quote == "Mira Nolan joined Fixture as VP of Engineering"
 
 
 @pytest.mark.parametrize(

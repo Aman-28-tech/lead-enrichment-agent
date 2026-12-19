@@ -34,6 +34,25 @@ STOP = set(
 WORD = re.compile(r"[^\W_]+", re.UNICODE)
 LINK = re.compile(r"https://(?:(?:www|[a-z]{2})\.)?linkedin\.com/in/[a-z0-9_-]+/?", re.I)
 TYPOGRAPHIC = str.maketrans("\u2018\u2019\u201c\u201d\u2013\u2014\u2011", "''\"\"---")
+PRODUCT_ACTION = re.compile(
+    r"^(?:build|create|design|develop|deploy|test|manage|monitor|automate|generate|connect)\b",
+    re.I,
+)
+PRODUCT_SENTENCE = re.compile(
+    r"^(?:it|(?:the|our|each|every|its) [\w -]{2,45}) "
+    r"(?:is|are|provides?|offers?|includes?|supports?|enables?|lets?|simplifies?|combines?)\b",
+    re.I,
+)
+EXCERPT_STOP = re.compile(
+    r"\b(?:sign up|start for free|request a demo|book a demo|get started|try it|"
+    r"customer story|according to|world['\u2019]s (?:leading|best|largest))\b",
+    re.I,
+)
+FEATURE_FRAGMENT = re.compile(
+    r"^(?=.*\b(?:monitoring|orchestration|analytics|automation|integrations|authentication)\b)"
+    r"[\w -]+, .+ (?:built|designed) for scale\.$",
+    re.I,
+)
 
 
 @dataclass
@@ -243,6 +262,93 @@ def ground(draft: Draft | None, context: Context, records: list[Unit], domain: s
         )
         seen.add(name_key)
     return result
+
+
+def recover_overview(data: Grounded, records: list[Unit], domain: str) -> None:
+    """Use exact first-party product sentences when the model's overview fails grounding."""
+    brand = re.escape(folded(domain.split(".")[0]))
+    company_sentence = re.compile(
+        rf"^{brand}\s+(?:is|builds|provides|offers|lets|helps|enables|simplifies|supports)\b",
+        re.I,
+    )
+    candidates: list[tuple[int, str, Unit, str]] = []
+    for unit in records:
+        path = urlsplit(unit.url).path
+        if (
+            ("overview" not in unit.tags and "audience" not in unit.tags)
+            or {"third_party_role", "leadership", "contact"} & unit.tags
+            or not (path == "/" or leadership_source(unit.url))
+            or unit.text.startswith(('"', "\u201c"))
+        ):
+            continue
+        for quote in re.split(r"(?<=[.!?])\s+", unit.text):
+            if not 40 <= len(quote) <= 210 or not quote.endswith(".") or EXCERPT_STOP.search(quote):
+                continue
+            text = re.sub(r"\s+([,.;])", r"\1", quote)
+            text = re.split(r", (?:the )?world['\u2019]s most ", text, maxsplit=1, flags=re.I)[0]
+            text = text.rstrip(".") + "."
+            if company_sentence.search(folded(text)):
+                rank = 0 if re.search(r"\bis (?:an?|the)\b", text, re.I) else 2
+            elif PRODUCT_ACTION.search(text):
+                rank = 1
+                text = f"The product lets users {text[0].lower()}{text[1:]}"
+            elif re.match(r"^the platform for\b", text, re.I):
+                rank = 4
+                text = "It is a platform for" + text[len("the platform for") :]
+            elif FEATURE_FRAGMENT.fullmatch(text):
+                rank = 3
+                text = f"Its capabilities include {text[0].lower()}{text[1:]}"
+            elif PRODUCT_SENTENCE.search(text):
+                rank = 3
+            else:
+                continue
+            if len(text) <= 220 and _supports_text(text, quote, 0.7):
+                candidates.append((rank, text, unit, quote))
+    if not candidates:
+        return
+    ordered = sorted(candidates, key=lambda item: item[0])
+    _, first, first_unit, first_quote = ordered[0]
+    for _, second, second_unit, second_quote in sorted(ordered[1:], key=lambda item: item[0] == 1):
+        combined = f"{first} {second}"
+        if len(_terms(second) - _terms(first)) >= 2 and sentence_count(combined) == 2:
+            data.overview = combined
+            data.overview_evidence = [
+                source(first_unit, first_quote),
+                source(second_unit, second_quote),
+            ]
+            return
+
+
+def recover_announced_leaders(data: Grounded, records: list[Unit], domain: str) -> None:
+    """Recognize an explicit, same-sentence leadership appointment on an official page."""
+    brand = r"[- ]+".join(map(re.escape, folded(domain.split(".")[0]).split()))
+    appointment = re.compile(
+        rf"\b(?P<name>[A-Z][\w'\u2019-]+(?: [A-Z][\w'\u2019-]+){{1,3}}) "
+        rf"(?:joined|joins) (?i:{brand}) as (?:its |the )?(?P<title>[^,.!?|]{{2,70}})"
+        r"(?=[,.!?|]|$)"
+    )
+    found: dict[str, Leader] = {}
+    for unit in records:
+        if "leadership" not in unit.tags or "third_party_role" in unit.tags:
+            continue
+        for match in appointment.finditer(unit.text):
+            name, title = match.group("name", "title")
+            quote = match.group()
+            if not ROLE.fullmatch(title) or not _owns_role(domain, unit, title, quote):
+                continue
+            profiles = _profile_candidates(name, records)
+            url = next(iter(profiles)) if len(profiles) == 1 else None
+            found.setdefault(
+                folded(name),
+                Leader(
+                    name=name,
+                    title=title,
+                    evidence=source(unit, quote),
+                    linkedin_url=HTTP_URL.validate_python(url) if url else None,
+                    linkedin_evidence=profiles.get(url) if url else None,
+                ),
+            )
+    data.leaders = list(found.values())[:8]
 
 
 def confidence(data: Grounded) -> float:

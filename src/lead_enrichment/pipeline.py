@@ -15,7 +15,7 @@ from playwright.async_api import Browser, Error
 from .browser import chromium, site_session
 from .config import Settings
 from .discovery import TOPICS, Link, canonical_url, domain_input
-from .evidence import confidence, ground
+from .evidence import confidence, ground, recover_announced_leaders, recover_overview
 from .models import Result, Usage, Visit
 from .processing import Unit, build_context, encoding, units
 from .provider import Extractor, OpenAIExtractor
@@ -141,11 +141,8 @@ async def _enrich(
             proof = ground(retry.draft, retry_context, records, domain)
             if data.overview is None:
                 data.overview, data.overview_evidence = proof.overview, proof.overview_evidence
-                warnings.append(
-                    "overview_recovered_with_focused_retry"
-                    if proof.overview
-                    else "overview_unavailable_after_focused_retry"
-                )
+                if proof.overview:
+                    warnings.append("overview_recovered_with_focused_retry")
             if data.audience is None:
                 data.audience, data.audience_evidence = proof.audience, proof.audience_evidence
                 warnings.append(
@@ -156,6 +153,17 @@ async def _enrich(
             if recover_leaders and proof.leaders:
                 data.leaders = proof.leaders
                 warnings.append("leadership_recovered_with_focused_retry")
+        if data.overview is None:
+            recover_overview(data, records, domain)
+            warnings.append(
+                "overview_recovered_from_exact_company_text"
+                if data.overview
+                else "overview_unavailable_after_focused_retry"
+            )
+        if recover_leaders and not data.leaders:
+            recover_announced_leaders(data, records, domain)
+            if data.leaders:
+                warnings.append("leadership_recovered_from_company_announcement")
     warnings.extend(await search.supplement(domain, data.leaders))
     populated = sum(
         bool(item) for item in (data.overview, data.audience, data.contacts, data.leaders)
