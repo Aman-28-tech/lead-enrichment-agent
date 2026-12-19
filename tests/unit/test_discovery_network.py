@@ -97,6 +97,20 @@ async def test_robots_matching_caches_and_honors_wildcard():
     assert hits == ["/robots.txt"]
 
 
+@pytest.mark.parametrize(("initial", "hits", "allowed"), [(503, 2, True), (403, 1, False)])
+async def test_robots_retries_temporary_errors_but_not_access_blocks(initial, hits, allowed):
+    responses = []
+
+    def serve(request):
+        code = initial if not responses else 404
+        responses.append(code)
+        return httpx.Response(code)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        assert await Robots("example.com", client).allows("https://example.com/team") is allowed
+    assert len(responses) == hits
+
+
 def test_retry_after():
     assert retry_delay(None, 0, 3) == 0.5
     assert retry_delay("2", 0, 3) == 2

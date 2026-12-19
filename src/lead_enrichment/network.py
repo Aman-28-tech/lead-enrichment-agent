@@ -20,6 +20,7 @@ from .discovery import hostname, in_scope, request_host
 
 BOT = "LeadEnrichmentAgent"
 TUNNEL_LIMIT = 36
+RETRYABLE_HTTP = {408, 429, 500, 502, 503, 504}
 TRANSITION_NETWORKS = tuple(
     ipaddress.IPv6Network(cidr)
     for cidr in ("::/96", "64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16")
@@ -163,9 +164,17 @@ async def scoped_proxy(domain: str) -> AsyncIterator[str]:
 
 
 class Robots:
-    def __init__(self, domain: str, client: httpx.AsyncClient) -> None:
+    def __init__(
+        self,
+        domain: str,
+        client: httpx.AsyncClient,
+        retries: int = 1,
+        max_wait: float = 6,
+    ) -> None:
         self.domain = domain
         self.client = client
+        self.retries = retries
+        self.max_wait = max_wait
         self.cache: dict[str, Protego | bool] = {}
         self.lock = asyncio.Lock()
 
@@ -176,34 +185,47 @@ class Robots:
         if host not in self.cache:
             async with self.lock:
                 if host not in self.cache:
-                    async with asyncio.timeout(8):
+                    async with asyncio.timeout(12):
                         self.cache[host] = await self._fetch(f"https://{host}/robots.txt")
         rules = self.cache[host]
         return rules if isinstance(rules, bool) else bool(rules.can_fetch(url, BOT))
 
     async def _fetch(self, url: str) -> Protego | bool:
-        try:
-            for _ in range(5):
-                async with self.client.stream("GET", url) as response:
-                    status = response.status_code
-                    if status in (404, 410):
-                        return True
-                    if response.has_redirect_location:
-                        url = urljoin(url, response.headers["location"])
-                        if not request_host(url, self.domain):
-                            return False
-                        continue
-                    if status != 200:
-                        return False
-                    body = bytearray()
-                    async for chunk in response.aiter_bytes(chunk_size=16384):
-                        body.extend(chunk)
-                        if len(body) >= 512000:
-                            return False
-                    return Protego.parse(body.decode("utf-8", errors="replace"))
-        except httpx.HTTPError:
-            return False
+        for attempt in range(self.retries + 1):
+            try:
+                rules, retry_after = await self._request_rules(url)
+            except httpx.RequestError:
+                rules, retry_after = None, None
+            if rules is not None:
+                return rules
+            wait = retry_delay(retry_after, attempt, self.max_wait)
+            if wait is None or attempt == self.retries:
+                break
+            await asyncio.sleep(wait)
         return False
+
+    async def _request_rules(self, url: str) -> tuple[Protego | bool | None, str | None]:
+        for _ in range(5):
+            async with self.client.stream("GET", url) as response:
+                status = response.status_code
+                if status in (404, 410):
+                    return True, None
+                if response.has_redirect_location:
+                    url = urljoin(url, response.headers["location"])
+                    if not request_host(url, self.domain):
+                        return False, None
+                    continue
+                if status in RETRYABLE_HTTP:
+                    return None, response.headers.get("retry-after")
+                if status != 200:
+                    return False, None
+                body = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=16384):
+                    body.extend(chunk)
+                    if len(body) >= 512000:
+                        return False, None
+                return Protego.parse(body.decode("utf-8", errors="replace")), None
+        return False, None
 
 
 def retry_delay(header: str | None, attempt: int, maximum: float) -> float | None:

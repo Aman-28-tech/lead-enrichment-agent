@@ -25,12 +25,11 @@ from pydantic import HttpUrl, TypeAdapter
 from .config import Settings
 from .discovery import canonical_url, request_host
 from .models import Visit
-from .network import BOT, Robots, retry_delay, scoped_proxy
+from .network import BOT, RETRYABLE_HTTP, Robots, retry_delay, scoped_proxy
 
 USER_AGENT = f"Mozilla/5.0 (compatible; {BOT}/1.0)"
 HTTP_URL = TypeAdapter(HttpUrl)
 RESOURCE_TYPES = {"document", "stylesheet", "script", "xhr", "fetch"}
-RETRYABLE = {408, 429, 500, 502, 503, 504}
 CHALLENGE = (
     "just a moment",
     "attention required",
@@ -142,7 +141,7 @@ async def site_session(browser: Browser, domain: str, settings: Settings) -> Asy
             proxy=proxy, timeout=4, trust_env=False, headers={"User-Agent": USER_AGENT}
         ) as client,
     ):
-        robots = Robots(domain, client)
+        robots = Robots(domain, client, settings.retry_attempts, settings.max_retry_wait_s)
         context = await browser.new_context(
             proxy={"server": proxy, "bypass": "<-loopback>"},
             service_workers="block",
@@ -250,7 +249,7 @@ class Site:
                     return PageResult(
                         visit,
                         warning=f"http_{code}",
-                        retryable=code in RETRYABLE,
+                        retryable=code in RETRYABLE_HTTP,
                         retry_after=await response.header_value("retry-after"),
                     )
                 content_type = await response.header_value("content-type") or ""

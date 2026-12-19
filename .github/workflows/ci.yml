@@ -5,19 +5,20 @@ on:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.11", "3.13"]
     env:
       # CI fixtures run in an ephemeral job. Local application default remains on.
       CHROMIUM_SANDBOX: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.14"
       - run: uv sync --locked --python ${{ matrix.python }}
@@ -28,8 +29,8 @@ jobs:
       - run: uv run pytest
 
   container:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - run: docker build -t lead-enrichment-agent .
       - run: docker run --rm lead-enrichment-agent --help

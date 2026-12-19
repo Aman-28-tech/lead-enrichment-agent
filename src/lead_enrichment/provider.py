@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from .config import Settings
 from .models import Draft, Usage
-from .network import retry_delay
+from .network import RETRYABLE_HTTP, retry_delay
 from .processing import Context
 
 Mode = Literal["schema", "json", "text"]
@@ -244,7 +244,7 @@ class OpenAIExtractor:
                         json=payload,
                         headers=headers,
                     )
-                if response.status_code not in {408, 429, 500, 502, 503, 504}:
+                if response.status_code not in RETRYABLE_HTTP:
                     return response
                 reason = f"llm_http_{response.status_code}"
                 if response.status_code != 429:
