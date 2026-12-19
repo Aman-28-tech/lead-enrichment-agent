@@ -1,0 +1,11 @@
+# Decision log
+
+| Phase | Decision | Trade-off |
+| --- | --- | --- |
+| Architecture | Use a deterministic gap-aware frontier and one extraction stage. | Replans on discovered evidence without the cost, unpredictability or tool access of an LLM browser controller. |
+| Architecture | Use Chromium with isolated contexts and a scoped HTTPS proxy that pins validated DNS addresses. | Supports rendering while limiting cross-site access; sites reliant on third-party scripts or HTTP-only servers can have less coverage. |
+| Architecture | Use OpenAI-compatible chat JSON Schema with a bounded compatibility fallback. | Works with hosted or local models; JSON compatibility mode requires stronger output checking after generation. |
+| Architecture | Verify excerpts and exact identifiers, calculate confidence in application code, represent missing data explicitly. | A verbatim excerpt proves provenance, but does not by itself establish entailment, timeliness, or correctness. |
+| Architecture | Opt-in external search for founder profiles only. | Sends a small public name/company query, and rejects ambiguous results rather than attaching the highest ranked profile. |
+| Live review | Add source-ownership checks for leadership and reserve prompt space across fields. | The first run matched exact executive names from customer testimonials. An exact name/title pair alone is insufficient; reject testimonial/investor sections or require explicit company affiliation away from official team/about pages. |
+| Live review | Use a local 4B Instruct model for the measured run. | Reproducible without paid credentials; runtime depends on the machine and label quality still requires evidence review. |
