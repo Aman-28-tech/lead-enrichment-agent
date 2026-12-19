@@ -20,7 +20,7 @@ Evaluated against `AI Engineer Intern.pdf` (4 pages):
 | Bonus: Token & estimated API cost tracking | Bonus | Met | Per-domain provider token counters and flat-rate USD cost estimates (`null` when unpriced or incomplete). |
 | Deliverable: Sample `outputs/output.json` | Required | Met | Live 3-domain run from `a34e965` (`12/12` field groups, all `success`, strict schema valid; see [EVALUATION.md](EVALUATION.md)). |
 | Deliverable: 2–3 minute walkthrough video | Required | Met | Updated 2:25 recording uploaded to release [`v1.1.0`](https://github.com/Aman-28-tech/lead-enrichment-agent/releases/download/v1.1.0/walkthrough.mp4). |
-| Deliverable: Submission email, LinkedIn URL & 50/50 TPM answer | Required | Candidate action | Documented in [DEMO.md](DEMO.md); sent directly by the candidate. |
+| Deliverable: Submission email, LinkedIn URL & 50/50 TPM answer | Required | Candidate action | Sent directly by the candidate. |
 
 ## 2. Issues Found & Resolved
 
@@ -92,13 +92,3 @@ All 22 evidence items in the current `outputs/output.json` were verified against
 - `supabase.com` and `vapi.ai` still report `null` LinkedIn URLs because optional external search (`TAVILY_API_KEY`) was disabled.
 - First-party HTTPS scope, depth/page budgets, and bot protections limit recall; verbatim excerpts confirm provenance, not external factual verification or complete org charts.
 - Local Docker execution was not run directly (verified via GitHub Actions).
-
-## 7. Submission Checklist
-
-- [x] Core requirements and bonus features implemented and verified.
-- [x] Audit defects fixed with regression tests; Ruff, Mypy, and 52/52 tests pass.
-- [x] Genuine 3-domain `outputs/output.json` (`12/12` field groups) validated and verified.
-- [x] Updated 2:25 walkthrough video uploaded on release `v1.1.0`.
-- [x] Repository cleaned of internal prompts/planning docs and scanned for secrets/paths.
-- [x] GitHub Actions CI green on Python 3.11, Python 3.13, and Docker container build.
-- [ ] Candidate sends submission email to `support@softwarebrio.com` with subject `[AI Intern Submission] - [Your Full Name]`, GitHub link, `v1.1.0` walkthrough link, LinkedIn URL, eligibility confirmation, and explicit **Yes / No** answer to the 50/50 TPM screening question.
