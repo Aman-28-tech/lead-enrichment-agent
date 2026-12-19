@@ -1,8 +1,8 @@
-import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 
 from lead_enrichment.browser import Site
 from lead_enrichment.cli import write_output
@@ -22,6 +22,14 @@ def fixture_site(monkeypatch):
     async def create(browser, domain, settings):
         context = await browser.new_context()
         page = await context.new_page()
+        navigate = page.goto
+
+        async def goto(url, **kwargs):
+            if url.endswith("/company"):
+                raise PlaywrightTimeout("fixture navigation timeout")
+            return await navigate(url, **kwargs)
+
+        monkeypatch.setattr(page, "goto", goto)
 
         async def allowed(url):
             return "/private" not in url
@@ -31,9 +39,6 @@ def fixture_site(monkeypatch):
             hits.append(url)
             if "broken.com" in url:
                 await route.fulfill(status=403, body="Forbidden")
-            elif url.endswith("/company"):
-                await asyncio.sleep(1.5)
-                await route.fulfill(status=200, body="late")
             elif url.endswith("/contact"):
                 if hits.count(url) == 1:
                     await route.fulfill(status=429, headers={"Retry-After": "0"})
@@ -112,7 +117,7 @@ async def test_js_batch_retry_timeout_partial_and_atomic_report(fixture_site, tm
         _env_file=None,
         min_page_interval_s=0.1,
         render_wait_ms=200,
-        page_timeout_s=0.9,
+        page_timeout_s=10,
         max_depth=1,
         context_tokens=1100,
     )

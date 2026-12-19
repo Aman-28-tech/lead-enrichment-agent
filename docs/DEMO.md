@@ -1,5 +1,8 @@
 # 2–3 minute walkthrough
 
+[Download the 2:28 terminal walkthrough](https://github.com/Aman-28-tech/lead-enrichment-agent/releases/download/v1.0.0/walkthrough.mp4).
+It shows a real run with compressed waiting time and synthesized narration.
+
 | Time | Screen | Narration cues |
 | --- | --- | --- |
 | 0:00–0:20 | README and the sample row structure | “This takes company domains and produces structured, source-backed enrichment with explicit missing values.” |

@@ -8,6 +8,10 @@ The browser extracts text blocks and a link inventory from the rendered DOM. Pag
 
 A loopback HTTPS CONNECT proxy restricts browser egress to the site's host family, validates all DNS answers, and connects to a vetted literal address while Chromium verifies the site's TLS certificate. Request filtering blocks unrelated resources and applies cached robots rules to documents. Untrusted website URLs never become LLM or search endpoints.
 
+When an OS resolver supplies a synthesized NAT64 address alongside the identical
+public IPv4 destination, only the IPv4 address is used. The proxy never dials the
+synthetic address.
+
 Provider calls have their own timeouts, retry and repair budgets. Model token counters are consumed per domain, and priced only when an operator supplies rates. Atomic replacement avoids leaving a half-written final report.
 
 If a valid reply cannot substantiate a two-sentence overview, one focused

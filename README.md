@@ -5,7 +5,8 @@ Playwright crawler discovers pages that can fill gaps in the available evidence.
 An OpenAI-compatible model receives clean, token-bounded excerpts. A validation
 step checks citations and identifiers before saving results.
 
-[Live sample output](outputs/output.json) · [Measured evaluation](docs/EVALUATION.md) ·
+[Live sample output](outputs/output.json) · [Walkthrough recording](https://github.com/Aman-28-tech/lead-enrichment-agent/releases/download/v1.0.0/walkthrough.mp4) ·
+[Measured evaluation](docs/EVALUATION.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Requirements matrix](docs/IMPLEMENTATION_PLAN.md)
 
 ## Quick start
@@ -19,7 +20,8 @@ uv run playwright install --only-shell chromium
 cp .env.example .env
 ```
 
-On Linux, install Chromium system packages with
+On a Playwright-supported Linux distribution (such as Ubuntu 24.04 or Debian
+12), install Chromium system packages with
 `uv run playwright install --with-deps --only-shell chromium`.
 
 **Hosted LLM:** put the endpoint's `/v1` base URL, exact model ID and its key
@@ -56,6 +58,8 @@ The output retains input order. Each record includes the overview (two sentences
 or `null`), audience, generic business contacts, leadership and any supported personal
 LinkedIn profiles, evidence excerpts and URLs, page outcomes, elapsed processing
 time, token usage, estimated cost when configured, and warnings.
+`context_tokens` totals the application-tokenized evidence sent for the initial
+extraction and any focused overview retry; `usage` reports provider counters.
 
 - `success`: overview, audience, at least one contact, and at least one leader.
 - `partial`: at least one of those fields was grounded.

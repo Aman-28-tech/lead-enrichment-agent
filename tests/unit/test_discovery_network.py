@@ -70,6 +70,14 @@ async def test_mixed_dns_answers_fail_closed(monkeypatch):
         await resolve_public("example.com")
 
 
+async def test_public_ipv4_is_used_instead_of_redundant_nat64(monkeypatch):
+    async def aliases(*args, **kwargs):
+        return [(0, 0, 0, "", ("8.8.8.8", 443)), (0, 0, 0, "", ("64:ff9b::808:808", 443))]
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", aliases)
+    assert await resolve_public("example.com") == ("8.8.8.8",)
+
+
 async def test_proxy_blocks_out_of_scope_tunnel_without_dialing(monkeypatch):
     async def unexpected(*args):
         pytest.fail("out-of-scope address must not reach DNS")

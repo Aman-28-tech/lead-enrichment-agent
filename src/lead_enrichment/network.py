@@ -25,6 +25,7 @@ TRANSITION_NETWORKS = tuple(
     ipaddress.IPv6Network(cidr)
     for cidr in ("::/96", "64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16")
 )
+WELL_KNOWN_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
 
 
 def public_ip(raw: str) -> bool:
@@ -49,10 +50,22 @@ async def resolve_public(host: str) -> tuple[str, ...]:
         host, 443, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP
     )
     addresses = tuple(dict.fromkeys(address[0] for *_, address in entries))
+    # Some OS resolvers add a NAT64 alias alongside the real A record. Ignore
+    # only aliases that map to an independently present and validated IPv4 address.
+    ipv4 = {raw for raw in addresses if ":" not in raw and public_ip(raw)}
+    addresses = tuple(raw for raw in addresses if not _redundant_nat64(raw, ipv4))
     if not addresses or not all(public_ip(address) for address in addresses):
         raise ValueError("DNS returned a non-public address")
     # Prefer IPv4 where both exist; hosts with working IPv6 remain supported.
     return tuple(sorted(addresses, key=lambda address: ":" in address))
+
+
+def _redundant_nat64(raw: str, ipv4: set[str]) -> bool:
+    address = ipaddress.ip_address(raw)
+    return (
+        address in WELL_KNOWN_NAT64
+        and str(ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)) in ipv4
+    )
 
 
 async def _close(writer: asyncio.StreamWriter) -> None:

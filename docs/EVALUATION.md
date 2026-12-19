@@ -27,7 +27,7 @@ served with an 8,192-token context and one generation slot.
 
 ```sh
 LLM_BASE_URL=http://127.0.0.1:8081/v1 LLM_MODEL=qwen3-4b-instruct \
-LLM_FORMAT=schema LLM_TIMEOUT_S=180 MAX_PAGES=10 CRAWL_TIMEOUT_S=85 CONTEXT_TOKENS=3200 \
+LLM_FORMAT=schema LLM_TIMEOUT_S=180 MAX_PAGES=10 PAGE_TIMEOUT_S=15 CRAWL_TIMEOUT_S=85 CONTEXT_TOKENS=3200 \
 LLM_INPUT_USD_PER_MILLION=0 LLM_OUTPUT_USD_PER_MILLION=0 \
 uv run lead-enrich postman.com supabase.com vapi.ai -o outputs/reproduction.json
 ```
@@ -35,14 +35,59 @@ uv run lead-enrich postman.com supabase.com vapi.ai -o outputs/reproduction.json
 The model was local, so the token rates are explicitly zero. No external
 profile search was enabled. Public pages can change between runs.
 
+## Submitted run: December 19, 2026
+
+The CLI generated [`outputs/output.json`](../outputs/output.json) in **248.32 s**
+of wall time. All 30 page outcomes were HTTP 200, and all three domains yielded
+grounded data. Fields in the coverage column are overview, audience, generic
+contact, and leadership; a LinkedIn URL is optional.
+
+| Domain | Status | Coverage | Emails | People (with profiles) | Per-site duration | Model calls | Prompt / completion tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `postman.com` | Success | 4/4 | 3 | 3 (3) | 134.30 s | 1 | 3,718 / 625 |
+| `supabase.com` | Partial | 2/4 | 1 | 1 (0) | 151.27 s | 2 | 5,632 / 839 |
+| `vapi.ai` | Partial | 3/4 | 1 | 1 (0) | 111.95 s | 2 | 5,444 / 630 |
+
+**Total:** 9 of 12 field groups populated, 16,888 provider tokens over five
+requests, and $0.00 metered model API charges. The three workers had 3,196,
+4,443 and 4,445 context tokens across their model passes, respectively. The
+second pass uses its own smaller context budget. Per-site times include model
+queueing and overlap; they do not add up to the batch wall time.
+The saved JSON passed schema validation, and 17 evidence items were rechecked
+against the rendered text or links on nine official pages.
+
+- **Postman:** The [about page](https://www.postman.com/company/about-postman)
+  supports the product description and developer audience. The
+  [contact page](https://www.postman.com/company/contact-us) and
+  [sales page](https://www.postman.com/company/contact-sales) list the addresses.
+  The [press page](https://www.postman.com/company/press-media) identifies all
+  three founders by role and links to their profiles.
+- **Supabase:** The [contact page](https://supabase.com/contact-us) lists the
+  events address. The [Series F post](https://supabase.com/blog/supabase-series-f)
+  labels Paul Copplestone “CEO and Co-Founder.” The overview and audience were
+  left null after validation; the output does not imply that the site lacks
+  information about its product or users.
+- **Vapi:** The [customers page](https://vapi.ai/customers) describes the
+  audience, the [support page](https://docs.vapi.ai/support) lists the contact
+  address, and the [announcement](https://vapi.ai/blog/meet-nathalie-criou)
+  records Nathalie Criou joining as VP of Product. The overview was left null
+  after the focused retry could not substantiate both sentences.
+
 ## Findings from the initial run
 
 An initial three-domain run exposed a precision issue: a model can quote a
 customer executive's exact name and title and still assign the executive to the
 wrong company. The validator was tightened to reject customer/contact page
 attributions and investor sections. Off-page leadership citations now need
-company ownership declared in the quote, and ranking prioritizes first-party
-company and announcement content. The regression suite includes this failure.
+company ownership declared in the quote or a byline on a first-party funding
+announcement. The regression suite includes the misattribution failure.
+
+A later run failed closed after trouble fetching Vapi's robots file. In a
+subsequent run, the OS resolver returned DNS64 aliases alongside public IPv4
+answers. The proxy now discards only aliases with a matching, independently
+validated IPv4 answer. Private, unmatched, or otherwise unsafe answers still
+cause rejection. Robots lookups retry transient errors within budget and
+continue to treat explicit access denials as final.
 
 ## Known limits
 
@@ -59,3 +104,14 @@ company and announcement content. The regression suite includes this failure.
   and prompt wrapper are different. API spend estimates are flat token-rate
   estimates and omit compute, energy, search billing, and provider-specific
   discounts.
+
+## Quality checks
+
+- Local Ruff lint and format check, Mypy strict mode, and all 37 deterministic
+  tests passed. A fresh locked Python 3.11 environment also verified
+  the CLI and ran the same tests.
+- GitHub Actions built the Docker image and executed its CLI help smoke test.
+  The same workflow ran lint, typing checks and Chromium fixture tests on
+  Ubuntu with Python 3.11 and 3.13.
+- Repository files were checked for private keys, API token patterns and
+  machine-specific paths. The shipped `.env.example` contains no credentials.

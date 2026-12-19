@@ -9,3 +9,5 @@
 | Architecture | Opt-in external search for founder profiles only. | Sends a small public name/company query, and rejects ambiguous results rather than attaching the highest ranked profile. |
 | Live review | Add source-ownership checks for leadership and reserve prompt space across fields. | The first run matched exact executive names from customer testimonials. An exact name/title pair alone is insufficient; reject testimonial/investor sections or require explicit company affiliation away from official team/about pages. |
 | Live review | Use a local 4B Instruct model for the measured run. | Reproducible without paid credentials; runtime depends on the machine and label quality still requires evidence review. |
+| Live review | Make one narrower overview request when a valid first reply lacks a grounded overview. | An extra request can recover a useful description without loosening citation checks; its token usage and runtime are included. |
+| Live review | Drop redundant OS-synthesized NAT64 answers rather than dialing them. | Allows the verified IPv4 address to work on dual-stack networks; unmatched aliases and any private DNS answers still fail closed. |

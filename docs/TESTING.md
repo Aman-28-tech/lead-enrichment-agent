@@ -13,10 +13,12 @@ uv run pytest
 
 The default suite serves local HTML fixtures through Chromium's network
 interceptor. It exercises JavaScript rendering, cleaning, link deduplication,
-404 and 403 outcomes, rate-limit retry, navigation timeout, batch failure
+404 and 403 outcomes, rate-limit retry, a simulated navigation timeout, batch failure
 isolation, strict output round-trip and atomic export. The proxy and robots
 unit tests exercise network guards and policy separately. HTTPX mocks cover
 structured-format fallback, malformed-reply repair, usage and rate limits.
+The batch fixture also checks recovery from a missing overview using focused
+evidence, and aggregation of both model calls in the same usage record.
 
 The tokenizer downloads the public `o200k_base` vocabulary on first use unless it
 is cached. The fixture suite never contacts a company website or a model service.
