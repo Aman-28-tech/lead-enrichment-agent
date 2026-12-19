@@ -11,3 +11,8 @@ __pycache__/
 /dist/
 /outputs/*
 !/outputs/output.json
+/2.md
+/3.md
+/opencode.md
+/antigravity.md
+/docs/IMPLEMENTATION_PLAN.md

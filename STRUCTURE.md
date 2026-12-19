@@ -8,7 +8,7 @@
 | `src/lead_enrichment/processing.py`, `evidence.py` | Clean and rank text, budget context, validate citations and assemble grounded data. |
 | `src/lead_enrichment/models.py`, `provider.py`, `search.py` | Typed contracts, OpenAI-compatible extraction, optional founder profile lookup. |
 | `tests/` | Deterministic unit and browser/CLI integration checks, local fixtures, opt-in live check. |
-| `docs/` | Requirements traceability, architecture, decisions, tests, deployment, measured evaluation and demo. |
+| `docs/` | Architecture, decisions, testing, deployment, measured evaluation, QA report, and demo guide. |
 | `outputs/output.json` | Sample batch output generated from the specified live targets. |
 | `pyproject.toml`, `uv.lock`, `.github/workflows/`, `Dockerfile` | Locked development and runtime dependencies, verification and container packaging. |
 

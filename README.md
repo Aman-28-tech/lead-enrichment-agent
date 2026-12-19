@@ -7,7 +7,7 @@ step checks citations and identifiers before saving results.
 
 [Live sample output](outputs/output.json) · [Walkthrough recording](https://github.com/Aman-28-tech/lead-enrichment-agent/releases/download/v1.1.0/walkthrough.mp4) ·
 [Measured evaluation](docs/EVALUATION.md) ·
-[Architecture](docs/ARCHITECTURE.md) · [Requirements matrix](docs/IMPLEMENTATION_PLAN.md)
+[Architecture](docs/ARCHITECTURE.md) · [QA report](docs/QA_REPORT.md)
 
 ## Quick start
 
@@ -92,5 +92,5 @@ uv run pytest
 ```
 
 See [testing](docs/TESTING.md), [container deployment](docs/DEPLOYMENT.md),
-[repository structure](STRUCTURE.md), [QA report](docs/QA_REPORT.md), and the
+[repository structure](STRUCTURE.md), [decisions](docs/DECISIONS.md), and the
 [walkthrough script](docs/DEMO.md).
